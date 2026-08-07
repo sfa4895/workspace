@@ -14,6 +14,7 @@ Telegram'dagi raqobatchi tur firmalarining public kanallarini doimiy kuzatib, ya
 - **Analitika** — eng faol raqobatchilar va eng ko'p taklif qilinayotgan yo'nalishlar
 - **Hisobotlar** — kunlik va haftalik qisqa AI analitik xulosa
 - **Dashboard** — veb-interfeys orqali real-time ko'rish
+- **Bot orqali kanal boshqaruvi** — `/qoshish`, `/ochirish`, `/kanallar` buyruqlari
 
 ## Arxitektura
 
@@ -31,6 +32,8 @@ maryam-travel-agent/
 │       ├── analytics.py         # Post qayta ishlash + solishtirish
 │       ├── reporting.py         # Analitika va hisobotlar
 │       ├── notifier.py          # Telegram bildirishnomalar
+│       ├── telegram_bot.py      # Bot orqali kanal boshqaruvi
+│       ├── channel_manager.py   # Kanal CRUD logikasi
 │       └── scheduler.py         # Kunlik/haftalik hisobotlar
 ├── run.py                   # Ishga tushirish
 ├── docker-compose.yml
@@ -64,11 +67,35 @@ TELEGRAM_API_ID=12345678
 TELEGRAM_API_HASH=your_hash
 TELEGRAM_BOT_TOKEN=123456:ABC...
 TELEGRAM_ALERT_CHAT_ID=-1001234567890
+TELEGRAM_ADMIN_IDS=123456789
 OPENAI_API_KEY=sk-...
-COMPETITOR_CHANNELS=@competitor1,@competitor2,@competitor3
+# Kanallarni bot orqali ham qo'shish mumkin: /qoshish @kanal
+COMPETITOR_CHANNELS=
 ```
 
-### 4. Ishga tushirish
+### 4. Bot orqali kanal boshqarish
+
+Botni ishga tushirgandan so'ng, shaxsiy chatda yoki Maryam Travel guruhida quyidagi buyruqlardan foydalaning:
+
+| Buyruq | Tavsif |
+|--------|--------|
+| `/kanallar` | Kuzatilayotgan kanallar ro'yxati |
+| `/qoshish @kanal` | Yangi raqobatchi kanal qo'shish |
+| `/qoshish @kanal1 @kanal2` | Bir nechta kanal qo'shish |
+| `/ochirish @kanal` | Kanalni kuzatishdan olib tashlash |
+| `/yordam` | Barcha buyruqlar |
+
+**Misol:**
+```
+/qoshish @competitor_travel
+/qoshish https://t.me/another_competitor
+/ochirish @competitor_travel
+/kanallar
+```
+
+Shaxsiy chatda faqat `@kanal_nomi` yuborish ham kanalni qo'shadi.
+
+### 5. Ishga tushirish
 
 ```bash
 pip install -r requirements.txt
@@ -120,16 +147,21 @@ docker compose up -d
 
 ## Kanal qo'shish
 
-`.env` faylida:
-```env
-COMPETITOR_CHANNELS=@kanal1,@kanal2,@kanal3
+**Bot orqali (tavsiya etiladi):**
+```
+/qoshish @competitor_channel
 ```
 
-Yoki API orqali:
+**API orqali:**
 ```bash
 curl -X POST http://localhost:8000/api/channels \
   -H "Content-Type: application/json" \
   -d '{"username": "competitor_channel"}'
+```
+
+**`.env` orqali (ixtiyoriy, boshlang'ich ro'yxat uchun):**
+```env
+COMPETITOR_CHANNELS=@kanal1,@kanal2
 ```
 
 ## Muhim eslatmalar

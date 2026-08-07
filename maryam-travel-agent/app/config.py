@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     telegram_session_name: str = "maryam_travel_session"
     telegram_bot_token: str
     telegram_alert_chat_id: int
+    telegram_admin_ids: str = ""
 
     openai_api_key: str
     openai_model: str = "gpt-4o-mini"
@@ -36,6 +37,12 @@ class Settings(BaseSettings):
         if not self.competitor_channels.strip():
             return []
         return [c.strip() for c in self.competitor_channels.split(",") if c.strip()]
+
+    @property
+    def admin_id_list(self) -> list[int]:
+        if not self.telegram_admin_ids.strip():
+            return []
+        return [int(x.strip()) for x in self.telegram_admin_ids.split(",") if x.strip()]
 
 
 @lru_cache

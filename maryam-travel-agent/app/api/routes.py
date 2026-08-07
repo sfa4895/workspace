@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.models.database import AnalyticsReport, CompetitorChannel
 from app.services.analytics import TourComparator
+from app.services.channel_manager import ChannelManager
 from app.services.reporting import AnalyticsEngine
 
 router = APIRouter(prefix="/api", tags=["analytics"])
@@ -33,22 +34,18 @@ async def get_dashboard(session: AsyncSession = Depends(get_session)):
 
 
 @router.get("/channels", response_model=list[ChannelResponse])
-async def list_channels(session: AsyncSession = Depends(get_session)):
-    result = await session.execute(select(CompetitorChannel).order_by(CompetitorChannel.username))
-    return result.scalars().all()
+async def list_channels(
+    active_only: bool = True,
+    session: AsyncSession = Depends(get_session),
+):
+    return await ChannelManager.list_channels(session, active_only=active_only)
 
 
 @router.post("/channels", response_model=ChannelResponse)
 async def add_channel(data: ChannelCreate, session: AsyncSession = Depends(get_session)):
-    username = data.username.lstrip("@")
-    existing = await session.execute(
-        select(CompetitorChannel).where(CompetitorChannel.username == username)
-    )
-    if existing.scalar_one_or_none():
-        raise HTTPException(400, "Kanal allaqachon mavjud")
-
-    channel = CompetitorChannel(username=username, is_active=True)
-    session.add(channel)
+    channel, message = await ChannelManager.add_channel(session, data.username)
+    if not channel:
+        raise HTTPException(400, message)
     await session.commit()
     await session.refresh(channel)
     return channel
@@ -59,9 +56,20 @@ async def remove_channel(channel_id: int, session: AsyncSession = Depends(get_se
     channel = await session.get(CompetitorChannel, channel_id)
     if not channel:
         raise HTTPException(404, "Kanal topilmadi")
-    channel.is_active = False
+    _, message = await ChannelManager.remove_channel(session, channel.username)
     await session.commit()
-    return {"ok": True}
+    return {"ok": True, "message": message}
+
+
+@router.delete("/channels/by-username/{username}")
+async def remove_channel_by_username(
+    username: str, session: AsyncSession = Depends(get_session)
+):
+    ok, message = await ChannelManager.remove_channel(session, username)
+    if not ok:
+        raise HTTPException(404, message)
+    await session.commit()
+    return {"ok": True, "message": message}
 
 
 @router.get("/compare")

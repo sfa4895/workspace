@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 from app.config import get_settings
 from app.db import init_db
 from app.services.scheduler import ReportScheduler
+from app.services.telegram_bot import TelegramBotService
 from app.services.telegram_monitor import TelegramMonitor
 
 logging.basicConfig(
@@ -21,12 +22,18 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+async def run_bot() -> None:
+    bot = TelegramBotService()
+    await bot.run_forever()
+
+
 async def run_monitor(mode: str = "polling") -> None:
     Path("data").mkdir(exist_ok=True)
     await init_db()
 
     monitor = TelegramMonitor()
     scheduler = ReportScheduler()
+    bot = TelegramBotService()
     scheduler.start()
 
     if mode == "sync":
@@ -37,9 +44,9 @@ async def run_monitor(mode: str = "polling") -> None:
         return
 
     if mode == "realtime":
-        await monitor.start_realtime()
+        await asyncio.gather(monitor.start_realtime(), bot.run_forever())
     else:
-        await monitor.start_polling_loop()
+        await asyncio.gather(monitor.start_polling_loop(), bot.run_forever())
 
 
 async def run_api() -> None:
@@ -63,11 +70,13 @@ async def run_all() -> None:
 
     monitor = TelegramMonitor()
     scheduler = ReportScheduler()
+    bot = TelegramBotService()
     scheduler.start()
 
     await asyncio.gather(
         run_api(),
         monitor.start_polling_loop(),
+        bot.run_forever(),
     )
 
 
