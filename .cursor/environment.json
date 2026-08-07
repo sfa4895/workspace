@@ -1,0 +1,16 @@
+{
+  "name": "EduUzInnovate",
+  "install": "./.cursor/install.sh",
+  "start": "./.cursor/start.sh",
+  "terminals": [
+    {
+      "name": "app",
+      "command": "cd EduUzInnovate && npm start",
+      "description": "Runs the Vite/React client (http://localhost:5173) and the Express API server (http://localhost:3000) together via concurrently."
+    }
+  ],
+  "ports": [
+    { "name": "client", "port": 5173 },
+    { "name": "server", "port": 3000 }
+  ]
+}
