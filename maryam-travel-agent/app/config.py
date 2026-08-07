@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     telegram_admin_ids: str = ""
 
     gemini_api_key: str
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-2.5-flash"
 
     database_url: str = "sqlite+aiosqlite:///./data/maryam_travel.db"
 

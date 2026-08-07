@@ -69,7 +69,7 @@ TELEGRAM_BOT_TOKEN=123456:ABC...
 TELEGRAM_ALERT_CHAT_ID=-1001234567890
 TELEGRAM_ADMIN_IDS=123456789
 GEMINI_API_KEY=AIza...
-GEMINI_MODEL=gemini-2.0-flash
+GEMINI_MODEL=gemini-2.5-flash
 # Kanallarni bot orqali ham qo'shish mumkin: /qoshish @kanal
 COMPETITOR_CHANNELS=
 ```
