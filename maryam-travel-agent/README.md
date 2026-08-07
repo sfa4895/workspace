@@ -6,7 +6,7 @@ Telegram'dagi raqobatchi tur firmalarining public kanallarini doimiy kuzatib, ya
 
 - **Avtomatik monitoring** — raqobatchi kanallardagi har bir yangi postni olish
 - **Post yuborish** — har bir yangi post Maryam Travel jamoasiga Telegram orqali yuboriladi
-- **AI tahlil** — postdan davlat, shahar, mehmonxona, sana, narx, valyuta, aviachipta, aksiya ajratish
+- **AI tahlil** — postdan davlat, shahar, mehmonxona, sana, narx, valyuta, aviachipta, aksiya ajratish (Google Gemini)
 - **Solishtirish** — bir xil/o'xshash turlarni raqobatchilar o'rtasida solishtirish
 - **Eng arzon** — qaysi tur kimda eng arzonligini aniqlash
 - **Narx kuzatuvi** — narxlarning oshishi/pasayishini kuzatish (5%+ o'zgarishda ogohlantirish)
@@ -28,7 +28,7 @@ maryam-travel-agent/
 │   ├── models/database.py   # SQLAlchemy modellari
 │   └── services/
 │       ├── telegram_monitor.py  # Kanal kuzatuvi (Telethon)
-│       ├── ai_parser.py         # AI post tahlili (OpenAI)
+│       ├── ai_parser.py         # AI post tahlili (Google Gemini)
 │       ├── analytics.py         # Post qayta ishlash + solishtirish
 │       ├── reporting.py         # Analitika va hisobotlar
 │       ├── notifier.py          # Telegram bildirishnomalar
@@ -50,9 +50,9 @@ maryam-travel-agent/
 4. Botni Maryam Travel jamoa guruhiga qo'shing
 5. Guruh chat ID sini oling (masalan, [@userinfobot](https://t.me/userinfobot) yordamida)
 
-### 2. OpenAI API
+### 2. Google Gemini API
 
-[platform.openai.com](https://platform.openai.com) dan API kalit oling.
+[Google AI Studio](https://aistudio.google.com/apikey) dan API kalit oling.
 
 ### 3. Sozlash
 
@@ -68,7 +68,8 @@ TELEGRAM_API_HASH=your_hash
 TELEGRAM_BOT_TOKEN=123456:ABC...
 TELEGRAM_ALERT_CHAT_ID=-1001234567890
 TELEGRAM_ADMIN_IDS=123456789
-OPENAI_API_KEY=sk-...
+GEMINI_API_KEY=AIza...
+GEMINI_MODEL=gemini-2.0-flash
 # Kanallarni bot orqali ham qo'shish mumkin: /qoshish @kanal
 COMPETITOR_CHANNELS=
 ```
@@ -168,5 +169,5 @@ COMPETITOR_CHANNELS=@kanal1,@kanal2
 
 - Raqobatchi kanallar **public** bo'lishi kerak
 - Birinchi ishga tushirishda Telethon sessiyasi yaratiladi (telefon raqam kerak)
-- AI tahlil uchun OpenAI API ishlatiladi (har post ~500-1000 token)
+- AI tahlil uchun Google Gemini API ishlatiladi (har post ~500-1000 token)
 - Narx solishtirish USD ekvivalentida amalga oshiriladi

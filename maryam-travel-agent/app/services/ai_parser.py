@@ -1,8 +1,10 @@
 import json
 import logging
+import re
 from typing import Any
 
-from openai import AsyncOpenAI
+from google import genai
+from google.genai import types
 from pydantic import BaseModel, Field
 
 from app.config import get_settings
@@ -29,6 +31,34 @@ Agar tur taklifi bo'lmasa, bo'sh ro'yxat qaytaring.
 
 Faqat JSON formatida javob bering."""
 
+RESPONSE_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "tours": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "country": {"type": "string"},
+                    "city": {"type": "string"},
+                    "hotel": {"type": "string"},
+                    "destination": {"type": "string"},
+                    "departure_date": {"type": "string"},
+                    "duration_days": {"type": "integer"},
+                    "price": {"type": "number"},
+                    "currency": {"type": "string"},
+                    "has_flight": {"type": "boolean"},
+                    "is_promotion": {"type": "boolean"},
+                    "promotion_text": {"type": "string"},
+                },
+            },
+        },
+        "is_tour_post": {"type": "boolean"},
+        "summary": {"type": "string"},
+    },
+    "required": ["tours", "is_tour_post", "summary"],
+}
+
 
 class ExtractedTour(BaseModel):
     country: str | None = None
@@ -50,94 +80,64 @@ class ExtractionResult(BaseModel):
     summary: str = ""
 
 
+def _extract_json(text: str) -> dict[str, Any]:
+    text = text.strip()
+    if text.startswith("```"):
+        text = re.sub(r"^```(?:json)?\s*", "", text)
+        text = re.sub(r"\s*```$", "", text)
+    return json.loads(text)
+
+
 class AIPostParser:
-  def __init__(self) -> None:
-      settings = get_settings()
-      self.client = AsyncOpenAI(api_key=settings.openai_api_key)
-      self.model = settings.openai_model
+    def __init__(self) -> None:
+        settings = get_settings()
+        self.client = genai.Client(api_key=settings.gemini_api_key)
+        self.model = settings.gemini_model
 
-  async def parse_post(self, text: str, channel_name: str = "") -> ExtractionResult:
-      if not text or len(text.strip()) < 10:
-          return ExtractionResult(is_tour_post=False, summary="Qisqa yoki bo'sh post")
+    async def _generate(self, system: str, user: str, json_mode: bool = False) -> str:
+        config_kwargs: dict[str, Any] = {"temperature": 0.1}
+        if json_mode:
+            config_kwargs["response_mime_type"] = "application/json"
+            config_kwargs["response_schema"] = RESPONSE_SCHEMA
 
-      user_content = f"Kanal: {channel_name}\n\nPost matni:\n{text}"
+        response = await self.client.aio.models.generate_content(
+            model=self.model,
+            contents=f"{system}\n\n{user}",
+            config=types.GenerateContentConfig(**config_kwargs),
+        )
+        return response.text or "{}"
 
-      try:
-          response = await self.client.chat.completions.create(
-              model=self.model,
-              messages=[
-                  {"role": "system", "content": EXTRACTION_PROMPT},
-                  {"role": "user", "content": user_content},
-              ],
-              response_format={
-                  "type": "json_schema",
-                  "json_schema": {
-                      "name": "tour_extraction",
-                      "schema": {
-                          "type": "object",
-                          "properties": {
-                              "tours": {
-                                  "type": "array",
-                                  "items": {
-                                      "type": "object",
-                                      "properties": {
-                                          "country": {"type": ["string", "null"]},
-                                          "city": {"type": ["string", "null"]},
-                                          "hotel": {"type": ["string", "null"]},
-                                          "destination": {"type": ["string", "null"]},
-                                          "departure_date": {"type": ["string", "null"]},
-                                          "duration_days": {"type": ["integer", "null"]},
-                                          "price": {"type": ["number", "null"]},
-                                          "currency": {"type": ["string", "null"]},
-                                          "has_flight": {"type": ["boolean", "null"]},
-                                          "is_promotion": {"type": "boolean"},
-                                          "promotion_text": {"type": ["string", "null"]},
-                                      },
-                                  },
-                              },
-                              "is_tour_post": {"type": "boolean"},
-                              "summary": {"type": "string"},
-                          },
-                          "required": ["tours", "is_tour_post", "summary"],
-                      },
-                  },
-              },
-              temperature=0.1,
-          )
+    async def parse_post(self, text: str, channel_name: str = "") -> ExtractionResult:
+        if not text or len(text.strip()) < 10:
+            return ExtractionResult(is_tour_post=False, summary="Qisqa yoki bo'sh post")
 
-          raw = response.choices[0].message.content or "{}"
-          data: dict[str, Any] = json.loads(raw)
-          tours = [ExtractedTour(**t) for t in data.get("tours", [])]
-          return ExtractionResult(
-              tours=tours,
-              is_tour_post=data.get("is_tour_post", bool(tours)),
-              summary=data.get("summary", ""),
-          )
-      except Exception:
-          logger.exception("AI parsing xatosi")
-          return ExtractionResult(is_tour_post=False, summary="Tahlil qilishda xatolik")
+        user_content = f"Kanal: {channel_name}\n\nPost matni:\n{text}"
 
-  async def generate_report_summary(self, data: dict[str, Any], report_type: str) -> str:
-      prompt = f"""Maryam Travel uchun {report_type} raqobatchilar tahlili hisobotini yozing.
+        try:
+            raw = await self._generate(EXTRACTION_PROMPT, user_content, json_mode=True)
+            data: dict[str, Any] = _extract_json(raw)
+            tours = [ExtractedTour(**t) for t in data.get("tours", [])]
+            return ExtractionResult(
+                tours=tours,
+                is_tour_post=data.get("is_tour_post", bool(tours)),
+                summary=data.get("summary", ""),
+            )
+        except Exception:
+            logger.exception("AI parsing xatosi")
+            return ExtractionResult(is_tour_post=False, summary="Tahlil qilishda xatolik")
+
+    async def generate_report_summary(self, data: dict[str, Any], report_type: str) -> str:
+        prompt = f"""Maryam Travel uchun {report_type} raqobatchilar tahlili hisobotini yozing.
 O'zbek tilida, qisqa va aniq biznes xulosalar bilan. Raqamlar va konkret faktlar bo'lsin.
 
 Ma'lumotlar:
 {json.dumps(data, ensure_ascii=False, indent=2, default=str)}"""
 
-      try:
-          response = await self.client.chat.completions.create(
-              model=self.model,
-              messages=[
-                  {
-                      "role": "system",
-                      "content": "Siz turizm bozoridagi raqobatchilar tahlilchisisiz. Qisqa, amaliy xulosalar bering.",
-                  },
-                  {"role": "user", "content": prompt},
-              ],
-              temperature=0.3,
-              max_tokens=1500,
-          )
-          return response.choices[0].message.content or "Hisobot yaratilmadi."
-      except Exception:
-          logger.exception("Hisobot yaratishda xatolik")
-          return "Hisobot yaratishda xatolik yuz berdi."
+        system = "Siz turizm bozoridagi raqobatchilar tahlilchisisiz. Qisqa, amaliy xulosalar bering."
+
+        try:
+            result = await self._generate(system, prompt, json_mode=False)
+            return result or "Hisobot yaratilmadi."
+        except Exception:
+            logger.exception("Hisobot yaratishda xatolik")
+            return "Hisobot yaratishda xatolik yuz berdi."

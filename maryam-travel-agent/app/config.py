@@ -17,8 +17,8 @@ class Settings(BaseSettings):
     telegram_alert_chat_id: int
     telegram_admin_ids: str = ""
 
-    openai_api_key: str
-    openai_model: str = "gpt-4o-mini"
+    gemini_api_key: str
+    gemini_model: str = "gemini-2.0-flash"
 
     database_url: str = "sqlite+aiosqlite:///./data/maryam_travel.db"
 
